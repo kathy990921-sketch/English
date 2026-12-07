@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>城堡攻防戰：單字大對決</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Noto+Sans+TC:wght@500;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky:#bfe6f5;--sky2:#eaf8fc;--grass:#7ccf6b;--ink:#1f2a44;--panel:#fffdf6;--page:#dff2f8;
+  --stone:#a3acba;--stone-d:#7b8496;--A:#e0384a;--B:#2f6fe0;--ok:#2fb36b;--no:#e0384a;--muted:#5b6784;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --sky:#1b2750;--sky2:#34427a;--grass:#2f6b45;--ink:#f1f3ff;--panel:#27305a;--page:#141b38;
+  --stone:#8d96aa;--stone-d:#677088;--A:#ff6676;--B:#6a9bff;--muted:#aab3d6;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --sky:#1b2750;--sky2:#34427a;--grass:#2f6b45;--ink:#f1f3ff;--panel:#27305a;--page:#141b38;
+  --stone:#8d96aa;--stone-d:#677088;--A:#ff6676;--B:#6a9bff;--muted:#aab3d6;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:500;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+
+/* setup */
+#setup{height:100%;overflow:auto;display:flex;justify-content:center;padding:20px;box-sizing:border-box}
+.card{background:var(--panel);border-radius:28px;padding:28px 32px;max-width:760px;width:100%;height:max-content;box-shadow:0 8px 0 rgba(0,0,0,.12)}
+h1{margin:0 0 6px;font-weight:900;font-size:clamp(28px,4vw,44px)}
+.rules{margin:0 0 18px;color:var(--muted);line-height:1.7}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.row label{flex:1;min-width:140px;display:flex;flex-direction:column;gap:6px;font-weight:900}
+input,select,textarea{font:inherit;font-weight:500;padding:10px 12px;border-radius:12px;border:3px solid var(--stone);background:transparent;color:var(--ink);user-select:text;-webkit-user-select:text}
+#nameA{border-color:var(--A)}#nameB{border-color:var(--B)}
+textarea{width:100%;box-sizing:border-box;height:160px;line-height:1.5;resize:vertical}
+.err{color:var(--no);min-height:1.4em;font-weight:900}
+.go{display:block;width:100%;padding:16px;border:0;border-radius:18px;background:var(--ok);color:#fff;font-weight:900;font-size:clamp(22px,3vw,32px);box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+
+/* game */
+#game{height:100%;display:flex;flex-direction:column}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px 16px;background:var(--panel)}
+.tb{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tb.B{align-items:flex-end}
+.tb b{font-weight:900;font-size:clamp(18px,2.6vw,34px);color:var(--c)}
+.pips{display:flex;gap:4px;flex-wrap:wrap}
+.tb.B .pips{justify-content:flex-end}
+.pips i{width:clamp(10px,1.7vw,24px);height:clamp(10px,1.7vw,24px);border-radius:5px;background:var(--c);transition:.25s}
+.pips i.x{background:transparent;box-shadow:inset 0 0 0 2px var(--c);opacity:.3}
+#clock{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(28px,4vw,52px);min-width:3.2ch;text-align:center}
+#clock.urgent{color:var(--no);animation:pulse .6s infinite alternate}
+#fs{position:absolute;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translateX(-50%);display:none}
+#field{position:relative;flex:0 0 34%;background:linear-gradient(var(--sky),var(--sky2));overflow:hidden}
+#field::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16%;background:var(--grass)}
+.cas{position:absolute;bottom:7%;height:90%;aspect-ratio:200/220;z-index:1}
+.cas.A{left:5%}.cas.B{right:5%}
+.cas svg{width:100%;height:100%;overflow:visible}
+.cas .body{transform-box:fill-box;transform-origin:50% 100%;transition:transform 1s,filter 1s}
+.cas.fallen .body{transform:translateY(8%) rotate(3deg) scaleY(.55);filter:grayscale(.8)}
+.cracks path{fill:none;stroke:#222;stroke-width:3;stroke-linecap:round;opacity:0;transition:opacity .3s}
+.cas.d1 .k1,.cas.d2 .k1,.cas.d2 .k2,.cas.d3 .k1,.cas.d3 .k2,.cas.d3 .k3{opacity:.8}
+.cas.hit{animation:shake .45s}
+.ball{position:absolute;z-index:3;width:clamp(16px,2.4vw,30px);aspect-ratio:1;margin:-1em 0 0 -1em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#667,#111)}
+.ball.big{background:radial-gradient(circle at 35% 30%,#ffe27a,#ff6a1a);box-shadow:0 0 18px 6px #ff9a3a;width:clamp(26px,4vw,48px)}
+.float{position:absolute;z-index:4;font-family:Fredoka,sans-serif;font-size:clamp(28px,5vw,60px);color:#fff;-webkit-text-stroke:3px var(--no);paint-order:stroke fill;font-weight:600;animation:rise 1s forwards;pointer-events:none}
+.panels{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+.panel{position:relative;min-height:0;display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px;background:var(--panel);border:6px solid var(--c);border-radius:26px}
+.combo{font-weight:900;color:var(--c);letter-spacing:.1em;min-height:1.3em}
+.prompt{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.word{font-weight:900;font-size:clamp(34px,6.4vw,92px);line-height:1.1;word-break:break-word}
+.word.en{font-family:Fredoka,"Noto Sans TC",sans-serif;font-weight:600}
+.hint{color:var(--muted)}
+.spk{border:0;border-radius:50%;width:clamp(44px,5vw,64px);height:clamp(44px,5vw,64px);font-size:clamp(22px,2.6vw,32px);background:var(--c);color:#fff}
+.opts{flex:0 0 52%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px}
+.opts button{border:4px solid var(--c);border-radius:20px;background:var(--panel);font-weight:900;font-size:clamp(20px,3.2vw,46px);padding:4px 8px;box-shadow:0 5px 0 var(--c);line-height:1.15;word-break:break-word}
+.opts button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--c)}
+.opts button.ok{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:none}
+.opts button.no{background:var(--no);border-color:var(--no);color:#fff;box-shadow:none;animation:shake .4s}
+.lock{position:absolute;inset:0;border-radius:18px;background:rgba(20,24,40,.82);color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:clamp(24px,3.6vw,48px);line-height:1.4;z-index:5}
+.lock.on{display:flex}
+
+/* end */
+#end{position:fixed;inset:0;background:rgba(15,20,40,.8);display:flex;align-items:center;justify-content:center;z-index:10;padding:20px}
+#end .card{text-align:center}
+#end h2{font-size:clamp(34px,6vw,72px);margin:0 0 8px;font-weight:900}
+#end p{font-size:clamp(18px,2.4vw,28px);margin:0 0 22px;color:var(--muted)}
+#end .btns{display:flex;gap:12px}
+.alt{flex:1;padding:16px;border-radius:18px;border:4px solid var(--stone);background:transparent;font-weight:900;font-size:clamp(18px,2.4vw,28px)}
+#end .go{flex:1}
+
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@keyframes pulse{to{transform:scale(1.15)}}
+@keyframes rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-70px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cas.hit,.opts button.no,#clock.urgent{animation:none}}
+@media (max-width:700px){.panels{gap:6px;padding:6px}.panel{border-width:4px;padding:6px}}
+</style>
+</head>
+<body>
+
+<div id="setup">
+ <div class="card">
+  <h1>🏰 城堡攻防戰：單字大對決</h1>
+  <p class="rules">兩隊同時作答。答對就發射砲彈攻擊對方城堡；連續答對 3 題，發射大砲，傷害加倍。答錯會卡砲，要等 2 秒才能再答。城堡先倒的一隊落敗，時間到則比較城堡剩餘血量。</p>
+  <div class="row">
+   <label>左隊名稱<input id="nameA" value="紅龍隊" maxlength="8"></label>
+   <label>右隊名稱<input id="nameB" value="藍鷹隊" maxlength="8"></label>
+   <label>城堡血量<select id="hp"><option value="5">5 格（快速）</option><option value="8" selected>8 格</option><option value="12">12 格（長期戰）</option></select></label>
+   <label>比賽時間<select id="time"><option value="180">3 分鐘</option><option value="300" selected>5 分鐘</option><option value="480">8 分鐘</option></select></label>
+  </div>
+  <label style="font-weight:900;display:block;margin-bottom:6px">單字庫（每行一個：英文,中文，可自行修改）</label>
+  <textarea id="wl"></textarea>
+  <div class="err" id="err"></div>
+  <button class="go" id="start">開始攻城！</button>
+ </div>
+</div>
+
+<div id="game" hidden>
+ <header>
+  <div class="tb A" style="--c:var(--A)"><b id="nA"></b><div class="pips" id="hpA"></div></div>
+  <div id="clock">5:00</div>
+  <div class="tb B" style="--c:var(--B)"><b id="nB"></b><div class="pips" id="hpB"></div></div>
+ </header>
+ <div id="field"></div>
+ <div class="panels" id="panels"></div>
+</div>
+
+<div id="end" hidden>
+ <div class="card">
+  <h2 id="endT"></h2><p id="endP"></p>
+  <div class="btns"><button class="alt" id="back">回設定</button><button class="go" id="again">再戰一場</button></div>
+ </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const DEF=`cook,煮、烹飪
+dance,跳舞
+do,做
+draw,畫畫
+go camping,露營
+go shopping,逛街購物
+jump,跳躍
+play basketball,打籃球
+play video games,打電動遊戲
+read,閱讀
+ride a bike,騎腳踏車
+run,跑步
+sing,唱歌
+sleep,睡覺
+study,讀書
+visit my friend,拜訪朋友
+watch TV,看電視
+write,寫（字）
+bear,熊
+bird,鳥
+cat,貓
+dog,狗
+fish,魚
+goat,山羊
+horse,馬
+lion,獅子
+monkey,猴子
+rabbit,兔子
+tiger,老虎
+turtle,龜
+short,矮的
+strong,強壯的
+tall,高的
+thin,瘦的
+eye,眼睛
+feet,腳（複數）
+foot,腳（單數）
+hand,手
+leg,腿
+blue,藍色
+green,綠色
+orange,橘色、柳橙
+purple,紫色
+red,紅色
+yellow,黃色
+Australia,澳洲
+France,法國
+Japan,日本
+Korea,韓國
+Taiwan,臺灣
+the UK,英國
+the USA,美國
+Vietnam,越南
+Sunday,星期日
+Monday,星期一
+Tuesday,星期二
+Wednesday,星期三
+Thursday,星期四
+Friday,星期五
+Saturday,星期六
+get up,起床
+go to school,去上學
+go home,回家
+eat dinner,吃晚餐
+do homework,做功課
+take a shower,洗澡、淋浴
+go to bed,去睡覺
+brother,哥哥、弟弟
+father (dad),爸爸
+grandfather (grandpa),祖父、爺爺
+grandmother (grandma),祖母、奶奶
+mother (mom),媽媽
+sister,姊姊、妹妹
+angry,生氣的
+happy,開心的
+sad,難過的
+tired,疲累的
+breakfast,早餐
+lunch,午餐
+dinner,晚餐
+bread,麵包
+cake,蛋糕
+chicken,雞肉
+cookie,餅乾
+egg,蛋
+hamburger,漢堡
+hot dog,熱狗
+ice cream,冰淇淋
+juice,果汁
+milk,牛奶
+noodles,麵
+pizza,披薩
+rice,米飯
+sandwich,三明治
+soup,湯
+strawberry,草莓
+water,水
+watermelon,西瓜`;
+$('#wl').value=DEF;
+
+let words=[],T={},tick=null,left=0,running=false,cfg={};
+const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const wait=(f,ms)=>setTimeout(f,ms);
+
+/* sound */
+let ac;
+function beep(f,d=.12,type='square',when=0,v=.06){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+when;
+    o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+    o.connect(g);g.connect(ac.destination);o.start(t0);o.stop(t0+d);
+  }catch(e){}
+}
+function speak(t){
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.8;speechSynthesis.speak(u)}catch(e){}
+}
+
+/* castle drawing */
+function castleSVG(id){
+  const c='var(--'+id+')';let cr='';
+  [[15,45,70],[140,45,70],[75,50,40]].forEach(([x,w,y])=>{
+    const n=3,cw=w/(2*n-1);
+    for(let i=0;i<n;i++)cr+=`<rect x="${x+i*2*cw}" y="${y-10}" width="${cw}" height="12" fill="var(--stone)"/>`;
+  });
+  return `<svg viewBox="0 0 200 220" aria-hidden="true"><g class="body">
+  <rect x="15" y="120" width="170" height="80" fill="var(--stone)"/>
+  <rect x="15" y="70" width="45" height="130" fill="var(--stone)"/>
+  <rect x="140" y="70" width="45" height="130" fill="var(--stone)"/>
+  <rect x="75" y="40" width="50" height="160" fill="var(--stone-d)"/>${cr}
+  <rect x="15" y="125" width="170" height="14" fill="${c}"/>
+  <path d="M88 200v-32a12 12 0 0 1 24 0v32z" fill="#4a2f22"/>
+  <rect x="32" y="90" width="10" height="20" rx="5" fill="#2a3040"/>
+  <rect x="158" y="90" width="10" height="20" rx="5" fill="#2a3040"/>
+  <rect x="95" y="62" width="10" height="22" rx="5" fill="#2a3040"/>
+  <g class="cracks"><path class="k1" d="M150 200l10-28-8-16 12-20"/><path class="k2" d="M40 200l-6-24 10-18-8-22"/><path class="k3" d="M100 130l-10 20 10 14-8 20"/></g>
+  <line x1="100" y1="30" x2="100" y2="4" stroke="#4a2f22" stroke-width="3"/>
+  <path class="flag" d="M100 4h34l-9 10 9 10h-34z" fill="${c}"/></g></svg>`;
+}
+
+/* setup / start */
+function parse(){
+  const seen=new Set();
+  return $('#wl').value.split('\n').map(l=>{
+    const m=l.trim().split(/[,，\t]/);
+    return m.length>=2&&m[0].trim()&&m[1].trim()?{en:m[0].trim(),zh:m.slice(1).join(',').trim()}:null;
+  }).filter(w=>w&&!seen.has(w.en)&&seen.add(w.en));
+}
+$('#start').onclick=()=>{
+  words=parse();
+  if(words.length<4){$('#err').textContent='單字至少要 4 個，格式是「英文,中文」。';return}
+  $('#err').textContent='';
+  cfg={nA:$('#nameA').value.trim()||'紅龍隊',nB:$('#nameB').value.trim()||'藍鷹隊',hp:+$('#hp').value,time:+$('#time').value};
+  begin();
+};
+$('#again').onclick=()=>{$('#end').hidden=true;begin()};
+$('#back').onclick=()=>{$('#end').hidden=true;$('#game').hidden=true;$('#setup').hidden=false};
+
+function begin(){
+  $('#setup').hidden=true;$('#game').hidden=false;
+  $('#nA').textContent=cfg.nA;$('#nB').textContent=cfg.nB;
+  $('#field').innerHTML=`<div class="cas A" id="csA">${castleSVG('A')}</div><div class="cas B" id="csB">${castleSVG('B')}</div>`;
+  $('#panels').innerHTML=['A','B'].map(id=>`<section class="panel" style="--c:var(--${id})">
+    <div class="combo" id="cb${id}"></div>
+    <div class="prompt"><div class="word" id="w${id}"></div><button class="spk" id="s${id}" aria-label="播放發音">🔊</button><div class="hint" id="h${id}"></div></div>
+    <div class="opts" id="o${id}"></div>
+    <div class="lock" id="l${id}">💥 砲管卡住了！<br>重新裝填中…</div></section>`).join('');
+  T={};
+  ['A','B'].forEach(id=>{
+    const t=T[id]={id,hp:cfg.hp,max:cfg.hp,combo:0,locked:false,answered:false,last:null,w:null,key:null,en:id==='A'?'B':'A'};
+    pips(t);
+    $('#o'+id).addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b)answer(t,b)});
+    $('#s'+id).addEventListener('pointerdown',()=>speak(t.w.en));
+  });
+  left=cfg.time;running=true;clock();
+  clearInterval(tick);
+  tick=setInterval(()=>{left--;clock();if(left<=0)finish()},1000);
+  ask(T.A);ask(T.B);
+  beep(520,.15,'square',0);beep(780,.25,'square',.15);
+}
+function clock(){
+  const m=Math.floor(left/60),s=left%60;
+  $('#clock').textContent=m+':'+String(s).padStart(2,'0');
+  $('#clock').classList.toggle('urgent',left<=10);
+}
+function pips(t){
+  const e=$('#hp'+t.id);e.innerHTML='';
+  for(let i=0;i<t.max;i++){const s=document.createElement('i');if(i>=t.hp)s.className='x';e.appendChild(s)}
+}
+
+/* questions */
+function ask(t){
+  if(!running)return;
+  let w;do{w=words[Math.random()*words.length|0]}while(w===t.last&&words.length>1);
+  t.last=w;t.w=w;t.locked=false;t.answered=false;
+  const toZh=Math.random()<.5,key=toZh?'zh':'en';t.key=key;
+  const used=new Set([w[key]]),opts=[w[key]];
+  for(const x of sh(words.slice())){if(opts.length>=4)break;if(!used.has(x[key])){used.add(x[key]);opts.push(x[key])}}
+  sh(opts);
+  const W=$('#w'+t.id);W.textContent=toZh?w.en:w.zh;W.className='word '+(toZh?'en':'zh');
+  $('#h'+t.id).textContent=toZh?'這個字是什麼意思？':'選出正確的英文';
+  $('#s'+t.id).style.display=toZh?'':'none';
+  const box=$('#o'+t.id);box.innerHTML='';
+  opts.forEach(o=>{const b=document.createElement('button');b.textContent=o;b.dataset.ok=o===w[key]?'1':'';box.appendChild(b)});
+  $('#cb'+t.id).textContent='連擊 '+'●'.repeat(t.combo)+'○'.repeat(3-t.combo);
+}
+function answer(t,b){
+  if(!running||t.locked||t.answered)return;
+  t.answered=true;
+  if(b.dataset.ok){
+    b.classList.add('ok');t.combo++;
+    let dmg=1,big=false;
+    if(t.combo>=3){dmg=2;big=true;t.combo=0;$('#cb'+t.id).textContent='🔥 大砲 ×2！'}
+    beep(660,.1,'square');beep(880,.15,'square',.1);
+    fire(t,T[t.en],dmg,big);
+    wait(()=>ask(t),big?900:600);
+  }else{
+    b.classList.add('no');
+    $('#o'+t.id).querySelectorAll('button').forEach(x=>{if(x.dataset.ok)x.classList.add('ok')});
+    t.combo=0;t.locked=true;beep(150,.35,'sawtooth');
+    wait(()=>{if(running)$('#l'+t.id).classList.add('on')},700);
+    wait(()=>{$('#l'+t.id).classList.remove('on');ask(t)},2200);
+  }
+}
+
+/* combat */
+function fire(from,to,dmg,big){
+  const f=$('#cs'+from.id),g=$('#cs'+to.id),fb=$('#field').getBoundingClientRect(),
+        a=f.getBoundingClientRect(),z=g.getBoundingClientRect();
+  const x0=a.left+a.width/2-fb.left,y0=a.top+a.height*.35-fb.top,
+        dx=z.left+z.width/2-fb.left-x0,dy=z.top+z.height*.45-fb.top-y0,arc=fb.height*.55;
+  const ball=document.createElement('div');ball.className='ball'+(big?' big':'');
+  ball.style.left=x0+'px';ball.style.top=y0+'px';$('#field').appendChild(ball);
+  const kf=[];for(let i=0;i<=10;i++){const p=i/10;kf.push({transform:`translate(${dx*p}px,${dy*p-4*arc*p*(1-p)}px)`})}
+  ball.animate(kf,{duration:big?1100:850,easing:'linear'}).onfinish=()=>{
+    ball.remove();hit(from,to,dmg,x0+dx,y0+dy);
+  };
+}
+function hit(from,to,dmg,x,y){
+  if(!running)return;
+  to.hp=Math.max(0,to.hp-dmg);pips(to);beep(90,.3,'sawtooth',0,.12);
+  const c=$('#cs'+to.id);c.classList.remove('hit');void c.offsetWidth;c.classList.add('hit');
+  const r=to.hp/to.max;c.classList.toggle('d1',r<=.66);c.classList.toggle('d2',r<=.4);c.classList.toggle('d3',r<=.2);
+  const fl=document.createElement('div');fl.className='float';fl.textContent='-'+dmg;
+  fl.style.left=(x-20)+'px';fl.style.top=(y-30)+'px';$('#field').appendChild(fl);wait(()=>fl.remove(),1000);
+  if(to.hp===0)finish();
+}
+
+/* end */
+function finish(){
+  if(!running)return;
+  running=false;clearInterval(tick);
+  const a=T.A,b=T.B,name=t=>t.id==='A'?cfg.nA:cfg.nB;
+  const w=a.hp>b.hp?a:b.hp>a.hp?b:null,l=w?T[w.en]:null;
+  if(l&&l.hp===0){
+    $('#cs'+l.id).classList.add('fallen');
+    $('#cs'+l.id).querySelector('.flag').setAttribute('fill','var(--'+w.id+')');
+  }
+  $('#l'+'A').classList.remove('on');$('#l'+'B').classList.remove('on');
+  [0,.15,.3,.45].forEach((d,i)=>beep([523,659,784,1047][i],.25,'triangle',d+.2));
+  wait(()=>{
+    if(w){
+      $('#endT').textContent='🏆 '+name(w)+'獲勝！';
+      $('#endT').style.color='var(--'+w.id+')';
+      $('#endP').textContent=l.hp===0?'成功攻佔對方城堡！':'時間到，城堡剩下 '+w.hp+' 格，對手剩 '+l.hp+' 格。';
+    }else{
+      $('#endT').textContent='🤝 平手！';$('#endT').style.color='';
+      $('#endP').textContent='雙方城堡一樣堅固，下次再分高下。';
+    }
+    $('#end').hidden=false;
+  },1300);
+}
+</script>
+</body>
+</html>
